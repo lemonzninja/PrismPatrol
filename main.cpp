@@ -15,6 +15,17 @@ int main() {
   Rectangle bolt{.x = 0, .y = 0, .width = 6, .height = 16};
   bool firing = false;
 
+  // Enemy
+  constexpr float enemyWidth = 40;
+  Rectangle enemy{
+    .x = (width - enemyWidth) / 2,
+    .y = 100,
+    .width = enemyWidth,
+    .height = 30
+  };
+
+  bool enemyAlive = true;
+
   while (!WindowShouldClose()) {
     // Cap long frames to avoid jumping through a target after a pause.
     const float dt = std::min(GetFrameTime(), 1.f/30);
@@ -43,6 +54,9 @@ int main() {
     DrawLine(0, static_cast<int>(ship.y), width,
             static_cast<int>(ship.y), DARKBLUE);
     DrawValkyrie(sprite, ship, tilt);
+    if (enemyAlive) {
+      DrawRectangleRec(enemy, GREEN);
+    }
     if (firing) DrawRectangleRec(bolt, YELLOW);
     EndDrawing();
   }
