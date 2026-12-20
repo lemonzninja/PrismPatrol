@@ -19,11 +19,10 @@ inline Texture2D BuildSpriteFromAscii(
     Image img = GenImageColor(imgW, imgH, BLANK);
 
     // Pass 1: Soft outer bioluminescent aura around solid pixels
-    Color aura = ColorAlpha(primary, 0.28f);
+    const Color aura = ColorAlpha(primary, 0.28f);
     for (int r = 0; r < h; ++r) {
         for (int c = 0; c < w; ++c) {
-            char ch = rows[r][c];
-            if (ch != '.') {
+        if (const char ch = rows[r][c]; ch != '.') {
                 ImageDrawRectangle(&img, c * pixelScale,
                                   (r + 1) * pixelScale,
                                   pixelScale * 3,
@@ -52,12 +51,12 @@ inline Texture2D BuildSpriteFromAscii(
         }
     }
 
-    Texture2D tex = LoadTextureFromImage(img);
+    const Texture2D tex = LoadTextureFromImage(img);
     UnloadImage(img);
     return tex;
 }
 inline Texture2D LoadValkyrie() {
-    // 5. Player Valkyrie-X Starfighter (15x11)
+    // Player Valkyrie-X Starfighter (15x11)
     return BuildSpriteFromAscii({
         ".......W.......",
         "......1C1......",
@@ -78,21 +77,19 @@ inline Texture2D LoadValkyrie() {
 
 inline void DrawValkyrie(const Texture2D &sprite, const Rectangle ship,
                          const float tilt) {
-    float x = ship.x + ship.width/2;
-    float y = ship.y + ship.height/2;
-    DrawCircleLines(static_cast<int>(x),
-                    static_cast<int>(y),
-                    36.f, Color{.r = 0, .g = 230, .b = 255, .a = 45});
-    const float plume = 12 + 6 * std::sin(static_cast<float>(GetTime()) * 45);
-    BeginBlendMode(BLEND_ADDITIVE);
-    DrawTriangle({.x = x - 7, .y = y + 14},
-                {.x = x, .y = y + 14 + plume},
-                {.x = x + 7, .y = y + 14},
-                Color{.r = 0, .g = 220, .b = 255, .a = 220});
-    EndBlendMode();
-    const auto w = static_cast<float>(sprite.width);
-    const auto h = static_cast<float>(sprite.height);
-    DrawTexturePro(sprite, {.x = 0, .y = 0, .width = w, .height = h},
-                            {.x = x, .y = y, .width = w, .height = h},
-                            {.x = w / 2, .y = h / 2}, tilt, WHITE);
+  const float x = ship.x + ship.width / 2;
+  const float y = ship.y + ship.height / 2;
+  DrawCircleLines(static_cast<int>(x), static_cast<int>(y), 36.f,
+                  Color{.r = 0, .g = 230, .b = 255, .a = 45});
+  const float plume = 12 + 6 * std::sin(static_cast<float>(GetTime()) * 45);
+  BeginBlendMode(BLEND_ADDITIVE);
+  DrawTriangle({.x = x - 7, .y = y + 14}, {.x = x, .y = y + 14 + plume},
+               {.x = x + 7, .y = y + 14},
+               Color{.r = 0, .g = 220, .b = 255, .a = 220});
+  EndBlendMode();
+  const auto w = static_cast<float>(sprite.width);
+  const auto h = static_cast<float>(sprite.height);
+  DrawTexturePro(sprite, {.x = 0, .y = 0, .width = w, .height = h},
+                 {.x = x, .y = y, .width = w, .height = h},
+                 {.x = w / 2, .y = h / 2}, tilt, WHITE);
 }
