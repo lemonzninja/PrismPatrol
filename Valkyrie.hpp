@@ -17,7 +17,6 @@ inline Texture2D BuildSpriteFromAscii(
   int imgW = (w + 2) * pixelScale;
   int imgH = (h + 2) * pixelScale;
 
-  Image img = GenImageColor(imgW, imgH, BLANK);
 
   Color aura = ColorAlpha(primary, 0.28f);
   for (int r = 0; r < h; ++r) {
@@ -38,8 +37,6 @@ inline Texture2D BuildSpriteFromAscii(
       if (ch == '.') continue;
       Color col = primary;
       if (ch == '2') col = secondary;
-      else if (ch == 'C') col = core;
-      else if (ch == 'W') col = WHITE;
 
       int px = (c + 1) * pixelScale;
       int py = (r + 1) * pixelScale;
