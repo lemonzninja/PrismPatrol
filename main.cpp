@@ -1,6 +1,12 @@
 #include "Valkyrie.hpp"
 #include "libs/raylib/src/raylib.h"
 #include "algorithm"
+#include <vector>
+
+struct Enemy {
+  Rectangle bounds;
+  bool alive = true;
+};
 
 int main() {
   // Initialize the game window and lock the simulation to 60 FPS.
@@ -18,15 +24,34 @@ int main() {
   Rectangle bolt{.x = 0, .y = 0, .width = 6, .height = 16};
   bool firing = false;
 
-  // Target enemy, centered horizontally near the top of the screen.
+  // Enemy formation
+  constexpr int rows = 3;
+  constexpr int columns = 10;
+
   constexpr float enemyWidth = 40;
-  Rectangle enemy{
-    .x = (width - enemyWidth) / 2,
-    .y = 100,
-    .width = enemyWidth,
-    .height = 30
-  };
-  bool enemyAlive = true;
+  constexpr float enemyHeight = 30;
+  constexpr float spacingX = 20;
+  constexpr float spacingY = 20;
+
+  constexpr float formationWidth =                                                                                                                         
+        columns * enemyWidth + (columns - 1) * spacingX;                                                                                                     
+  constexpr float startX = (width - formationWidth) / 2;
+
+  std::vector<Enemy> enemies;
+  enemies.reserve(rows * columns);
+
+  for (int row = 0; row < rows; row++) {
+    for (int col = 0; col < columns; col++) {
+      Enemy enemy;
+      enemy.bounds = {
+        .x = startX + col * (enemyWidth + spacingX),
+        .y = 80 + row * (enemyHeight + spacingY),
+        .width = enemyWidth,
+        .height = enemyHeight
+      };
+      enemies.push_back(enemy);
+    }
+  }
 
   // Main game loop: runs once per frame until the window is closed.
   while (!WindowShouldClose()) {
@@ -57,14 +82,24 @@ int main() {
     }
 
     // Check for a hit between the active bolt and a living enemy.
-    if (firing && enemyAlive && CheckCollisionRecs(bolt, enemy)) {
-      enemyAlive = false;
-      firing = false;
+    if (firing) {
+      for (Enemy& enemy : enemies) {
+        if (enemy.alive &&
+           CheckCollisionRecs(bolt, enemy.bounds)) {
+          
+          enemy.alive = false;
+          firing = false;
+          break;
+        }
+      }
     }
 
-    // Allow respawning the enemy for testing/replay.
+    // Allow respawning the enemies for testing/replay.
     if (IsKeyPressed(KEY_R)) {
-      enemyAlive = true;
+      for (Enemy& enemy : enemies) {
+        enemy.alive = true;
+      }
+      firing = false;
     }
 
     // Render the current frame.
@@ -74,11 +109,20 @@ int main() {
     // Reference line along the top edge of the player's patrol lane.
     DrawLine(0, static_cast<int>(ship.y), width,
             static_cast<int>(ship.y), DARKBLUE);
-    DrawValkyrie(sprite, ship, tilt);
-    if (enemyAlive) {
-      DrawRectangleRec(enemy, GREEN);
+    
+    // Draw all living enemies
+    for (const Enemy& enemy : enemies) {
+      if (enemy.alive) {
+        DrawRectangleRec(enemy.bounds, GREEN);
+      }
     }
+
+    // Draw The Player ship        
+    DrawValkyrie(sprite, ship, tilt);
+
+    // Draw the built.
     if (firing) DrawRectangleRec(bolt, YELLOW);
+    
     EndDrawing();
   }
 
