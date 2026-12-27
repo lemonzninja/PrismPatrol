@@ -9,6 +9,11 @@ struct Enemy {
   bool alive = true;
 };
 
+enum class GameState {
+  Playing,
+  GameOver
+};
+
 int main() {
   // Initialize the game window and lock the simulation to 60 FPS.
   constexpr char title[20] = "Prism Patrol";
@@ -20,6 +25,16 @@ int main() {
   Rectangle ship{.x = 377.5f, .y = 522, .width = 45, .height = 33};
   const Texture2D sprite = LoadValkyrie();
   float tilt = 0; // Visual bank angle (in degrees) when strafing left/right.
+
+  // Player health
+  constexpr int startingLives = 3;
+  constexpr float invulnerabilityDuration = 2.0f;
+
+  int lives = startingLives;
+  float invulnerabilityTimer = 0.0f;
+
+  // Current game state
+  GameState gameState = GameState::Playing;
 
   // Single active player projectile (laser bolt).
   Rectangle bolt{.x = 0, .y = 0, .width = 6, .height = 16};
@@ -77,147 +92,195 @@ int main() {
 
   std::vector<Rectangle> enemyBolts;
 
-  // Main game loop: runs once per frame until the window is closed.
+  // Main game loop
   while (!WindowShouldClose()) {
     // Cap long frames to avoid jumping through a target after a pause.
     const float dt = std::min(GetFrameTime(), 1.f / 30);
 
-    // Compute horizontal input: -1 (left), 0 (none/both), or +1 (right).
-    const int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) -
-                    (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
-
-    // Move ship horizontally, smoothly ease tilt toward the target bank angle,
-    // and keep the ship inside the window bounds.
-    ship.x += direction * 360 * dt;
-    tilt += (direction * 11.52f - tilt) * 12 * dt;
-    ship.x = std::clamp(ship.x, 0.f, width - ship.width);
-
-    // Calculate enemy movement for this frame
-    const float movement = enemyDirection * enemySpeed * dt;
-
-    bool hitEdge = false;
-
-    // Check whether any living enemy will reach an edge.
-    for (const Enemy &enemy : enemies) {
-      if (!enemy.alive)
-        continue;
-
-      // Prevents enemies from moving beyond the screen.
-      float nextX = enemy.bounds.x + movement;
-
-      if (nextX <= 0 || nextX + enemy.bounds.width >= width) {
-        hitEdge = true;
-        break;
+    // Playing Game State.
+    if (gameState == GameState::Playing) {
+      // Update player invulnerability.
+      if (invulnerabilityTimer > 0.0f) {
+        invulnerabilityTimer -= dt;
       }
-    }
 
-    // Revers direction when reaching an edge.
-    if (hitEdge) {
-      enemyDirection *= -1;
-    }
+      // Compute horizontal input: -1 (left), 0 (none/both), or +1 (right).
+      const int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) -
+                      (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
 
-    // Move the entire formation
-    for (Enemy &enemy : enemies) {
-      if (!enemy.alive)
-        continue;
+      // Move ship horizontally, smoothly ease tilt toward the target bank angle,
+      // and keep the ship inside the window bounds.
+      ship.x += direction * 360 * dt;
+      tilt += (direction * 11.52f - tilt) * 12 * dt;
+      ship.x = std::clamp(ship.x, 0.f, width - ship.width);
 
-      if (hitEdge) {
-        enemy.bounds.y += dropDistance;
-      } else {
-        enemy.bounds.x += movement;
-      }
-    }
+      // Calculate enemy movement for this frame
+      const float movement = enemyDirection * enemySpeed * dt;
 
-    // Fire a new bolt from the nose of the ship if no bolt is currently active.
-    if (!firing && IsKeyPressed(KEY_SPACE)) {
-      bolt.x = ship.x + (ship.width - bolt.width) / 2;
-      bolt.y = ship.y - bolt.height;
-      firing = true;
-    }
+      bool hitEdge = false;
 
-    // Advance the active bolt upward and deactivate it once it leaves the
-    // screen.
-    if (firing) {
-      bolt.y -= 600 * dt;
-      if (bolt.y + bolt.height < 0)
-        firing = false;
-    }
+      // Check whether any living enemy will reach an edge.
+      for (const Enemy &enemy : enemies) {
+        if (!enemy.alive)
+          continue;
 
-    // Check for a hit between the active bolt and a living enemy.
-    if (firing) {
-      for (Enemy &enemy : enemies) {
-        if (enemy.alive && CheckCollisionRecs(bolt, enemy.bounds)) {
+        // Prevents enemies from moving beyond the screen.
+        float nextX = enemy.bounds.x + movement;
 
-          enemy.alive = false;
-          firing = false;
-
-          enemySpeed = std::min(enemySpeed + speedIncrease, maxEnemySpeed);
-
+        if (nextX <= 0 || nextX + enemy.bounds.width >= width) {
+          hitEdge = true;
           break;
         }
       }
-    }
 
-    // Enemy shooting timer
-    enemyFireTimer -= dt;
+      // Revers direction when reaching an edge.
+      if (hitEdge) {
+        enemyDirection *= -1;
+      }
 
-    if (enemyFireTimer <= 0.0f) {
-      enemyFireTimer = enemyFireIntervalDist(rng);
+      // Move the entire formation
+      for (Enemy &enemy : enemies) {
+        if (!enemy.alive)
+          continue;
 
-      // Collect the bottommost living enemy in each column.
-      std::vector<Rectangle> shooters;
+        if (hitEdge) {
+          enemy.bounds.y += dropDistance;
+        } else {
+          enemy.bounds.x += movement;
+        }
+      }
 
-      for (int col = 0; col < columns; col++) {
-        for (int row = rows - 1; row >= 0; row--) {
-          const Enemy& enemy = enemies[row * columns + col];
-          if (enemy.alive) {
-            shooters.push_back(enemy.bounds);
+      // Fire a new bolt from the nose of the ship if no bolt is currently active.
+      if (!firing && IsKeyPressed(KEY_SPACE) ||
+          !firing && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        bolt.x = ship.x + (ship.width - bolt.width) / 2;
+        bolt.y = ship.y - bolt.height;
+        firing = true;
+      }
+
+      // Advance the active bolt upward and deactivate it once it leaves the
+      // screen.
+      if (firing) {
+        bolt.y -= 600 * dt;
+        if (bolt.y + bolt.height < 0)
+          firing = false;
+      }
+
+      // Check for a hit between the active bolt and a living enemy.
+      if (firing) {
+        for (Enemy &enemy : enemies) {
+          // If player bolt hits a enemy
+          if (enemy.alive && CheckCollisionRecs(bolt, enemy.bounds)) {
+
+            enemy.alive = false;
+            firing = false;
+
+            // Increase the speed whin a enemy is destored.
+            enemySpeed = std::min(enemySpeed + speedIncrease, maxEnemySpeed);
+
             break;
           }
         }
       }
 
-      // Choose a random shooter
-      if (!shooters.empty()) {
-        int index = GetRandomValue(
-          0, static_cast<int>(shooters.size()) - 1
-          );
+      // Enemy shooting timer
+      enemyFireTimer -= dt;
 
-        const Rectangle& shooter = shooters[index];
+      if (enemyFireTimer <= 0.0f) {
+        enemyFireTimer = enemyFireIntervalDist(rng);
 
-        // Create Enemy projectile.
-        Rectangle enemyBolt{
-          .x = shooter.x + (shooter.width - 6.0f) / 2,
-          .y = shooter.y + shooter.height,
-          .width = 6.0f,
-          .height = 16.0f
-        };
+        // Collect the bottommost living enemy in each column.
+        std::vector<Rectangle> shooters;
 
-        enemyBolts.push_back(enemyBolt);
+        for (int col = 0; col < columns; col++) {
+          for (int row = rows - 1; row >= 0; row--) {
+            const Enemy& enemy = enemies[row * columns + col];
+            if (enemy.alive) {
+              shooters.push_back(enemy.bounds);
+              break;
+            }
+          }
+        }
+
+        // Choose a random shooter
+        if (!shooters.empty()) {
+          int index = GetRandomValue(
+            0, static_cast<int>(shooters.size()) - 1
+            );
+
+          const Rectangle& shooter = shooters[index];
+
+          // Create Enemy projectile.
+          Rectangle enemyBolt{
+            .x = shooter.x + (shooter.width - 6.0f) / 2,
+            .y = shooter.y + shooter.height,
+            .width = 6.0f,
+            .height = 16.0f
+          };
+
+          enemyBolts.push_back(enemyBolt);
+        }
+      }
+
+      // Move enemy projectiles downward
+      for (Rectangle& enemyBolt : enemyBolts) {
+        enemyBolt.y += enemyBoltSpeed * dt;
+      }
+
+      // Remove projectiles that leave the screen
+      std::erase_if(enemyBolts, [](const Rectangle& enemyBolt) {
+        return enemyBolt.y >= height;
+      });
+
+      // Check Enemy projectiles against the player
+      auto hits = std::erase_if(
+        // Damage the player AKA lose a life
+        enemyBolts,
+        [&ship](const Rectangle& enemyBolt) {
+          return CheckCollisionRecs(enemyBolt, ship);
+        }
+      );
+
+      // Game over if enemies reach the player's lane.
+      for (const Enemy& enemy : enemies) {
+        if (!enemy.alive) continue;
+
+        if (enemy.bounds.y + enemy.bounds.height >= ship.y) {
+          gameState = GameState::GameOver;
+          break;
+        }
+      }
+
+      if (hits > 0 && invulnerabilityTimer <= 0.0f) {
+        lives--;
+
+        invulnerabilityTimer = invulnerabilityDuration;
+
+        if (lives <= 0) {
+          gameState = GameState::GameOver;
+        }
       }
     }
 
-    // Move enemy projectiles downward
-    for (Rectangle& enemyBolt : enemyBolts) {
-      enemyBolt.y += enemyBoltSpeed * dt;
-    }
-
-    // Remove projectiles that leave the screen
-    std::erase_if(enemyBolts, [](const Rectangle& enemyBolt) {
-      return enemyBolt.y >= height;
-    });
-
-    // Allow respawning the enemies for testing/replay.
+    // Reset game.
     if (IsKeyPressed(KEY_R)) {
       enemies = initialFormation;
 
       enemySpeed = initialSpeed;
       enemyDirection = 1;
 
-      firing = false;
-
       enemyBolts.clear();
       enemyFireTimer = enemyFireIntervalDist(rng);
+
+      firing = false;
+
+      ship.x = (width - ship.width) / 2;
+      tilt = 0.0f;
+
+      lives = startingLives;
+      invulnerabilityTimer = 0.0f;
+
+      gameState = GameState::Playing;
     }
 
     // Render the current frame.
@@ -225,6 +288,16 @@ int main() {
     // BackGround Color
     ClearBackground(Color{.r = 10, .g = 15, .b = 36, .a = 255});
     DrawText("PRISM PATROL", 24, 20, 24, SKYBLUE);
+
+    // Player lives
+    DrawText(
+      TextFormat("LIVES: %d", lives),
+      width - 150,
+      20,
+      24,
+      WHITE
+    );
+
     // Reference line along the top edge of the player's patrol lane.
     DrawLine(0, static_cast<int>(ship.y), width, static_cast<int>(ship.y),
              DARKBLUE);
@@ -236,8 +309,12 @@ int main() {
       }
     }
 
-    // Draw The Player ship
-    DrawValkyrie(sprite, ship, tilt);
+    // Flash the ship Sprite during invulnerability.
+    if (invulnerabilityTimer <= 0.0f ||
+       static_cast<int>(invulnerabilityTimer * 10) % 2 == 0) {
+      // Draw The Player ship
+      DrawValkyrie(sprite, ship, tilt);
+    }
 
     // Draw the bolt.
     if (firing)
@@ -246,6 +323,33 @@ int main() {
     // Draw enemy projectiles
     for (const Rectangle& enemyBolt : enemyBolts) {
       DrawRectangleRec(enemyBolt, RED);
+    }
+
+    // Game over overlay
+    if (gameState == GameState::GameOver) {
+      DrawRectangle (
+        0, 0, width, height,
+        Fade(BLACK, 0.75f)
+      );
+
+      const char* message = "GAME OVER";
+      const char* restart = "PRESS R TO RESTART";
+
+      DrawText(
+        message,
+        (width - MeasureText(message, 60)) / 2,
+        height / 2 - 60,
+        60,
+        RED
+      );
+
+      DrawText(
+        restart,
+        (width - MeasureText(restart, 24)) / 2,
+        height / 2 + 20,
+        24,
+        WHITE
+      );
     }
 
     EndDrawing();
