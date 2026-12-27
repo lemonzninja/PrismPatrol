@@ -1,6 +1,7 @@
 #include "Valkyrie.hpp"
 #include "libs/raylib/src/raylib.h"
 #include <algorithm>
+#include <random>
 #include <vector>
 
 struct Enemy {
@@ -52,7 +53,7 @@ int main() {
   }
 
   // Save the original enemy formation
-  const std::vector<Enemy> initalFormation = enemies;
+  const std::vector<Enemy> initialFormation = enemies;
 
   // Enemy movement
   constexpr float initialSpeed = 60.0f;
@@ -63,13 +64,26 @@ int main() {
   float enemySpeed = initialSpeed;
   int enemyDirection = 1;
 
+  // Enemy shooting.
+  constexpr float enemyBoltSpeed = 250.0f;
+  constexpr float minEnemyFireInterval = 0.5f;
+  constexpr float maxEnemyFireInterval = 2.5f;
+
+  std::mt19937 rng{std::random_device{}()};
+  std::uniform_real_distribution<float> enemyFireIntervalDist(
+      minEnemyFireInterval, maxEnemyFireInterval);
+
+  float enemyFireTimer = enemyFireIntervalDist(rng);
+
+  std::vector<Rectangle> enemyBolts;
+
   // Main game loop: runs once per frame until the window is closed.
   while (!WindowShouldClose()) {
     // Cap long frames to avoid jumping through a target after a pause.
     const float dt = std::min(GetFrameTime(), 1.f / 30);
 
     // Compute horizontal input: -1 (left), 0 (none/both), or +1 (right).
-    int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) -
+    const int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) -
                     (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
 
     // Move ship horizontally, smoothly ease tilt toward the target bank angle,
@@ -88,22 +102,21 @@ int main() {
       if (!enemy.alive)
         continue;
 
-      // Prevents enemies from moving beyone the screen.
+      // Prevents enemies from moving beyond the screen.
       float nextX = enemy.bounds.x + movement;
 
       if (nextX <= 0 || nextX + enemy.bounds.width >= width) {
-
         hitEdge = true;
         break;
       }
     }
 
-    // Revers direction when reaching an adge.
+    // Revers direction when reaching an edge.
     if (hitEdge) {
       enemyDirection *= -1;
     }
 
-    // Move the entire fromation
+    // Move the entire formation
     for (Enemy &enemy : enemies) {
       if (!enemy.alive)
         continue;
@@ -145,17 +158,71 @@ int main() {
       }
     }
 
+    // Enemy shooting timer
+    enemyFireTimer -= dt;
+
+    if (enemyFireTimer <= 0.0f) {
+      enemyFireTimer = enemyFireIntervalDist(rng);
+
+      // Collect the bottommost living enemy in each column.
+      std::vector<Rectangle> shooters;
+
+      for (int col = 0; col < columns; col++) {
+        for (int row = rows - 1; row >= 0; row--) {
+          const Enemy& enemy = enemies[row * columns + col];
+          if (enemy.alive) {
+            shooters.push_back(enemy.bounds);
+            break;
+          }
+        }
+      }
+
+      // Choose a random shooter
+      if (!shooters.empty()) {
+        int index = GetRandomValue(
+          0, static_cast<int>(shooters.size()) - 1
+          );
+
+        const Rectangle& shooter = shooters[index];
+
+        // Create Enemy projectile.
+        Rectangle enemyBolt{
+          .x = shooter.x + (shooter.width - 6.0f) / 2,
+          .y = shooter.y + shooter.height,
+          .width = 6.0f,
+          .height = 16.0f
+        };
+
+        enemyBolts.push_back(enemyBolt);
+      }
+    }
+
+    // Move enemy projectiles downward
+    for (Rectangle& enemyBolt : enemyBolts) {
+      enemyBolt.y += enemyBoltSpeed * dt;
+    }
+
+    // Remove projectiles that leave the screen
+    std::erase_if(enemyBolts, [](const Rectangle& enemyBolt) {
+      return enemyBolt.y >= height;
+    });
+
     // Allow respawning the enemies for testing/replay.
     if (IsKeyPressed(KEY_R)) {
-      enemies = initalFormation;
+      enemies = initialFormation;
 
       enemySpeed = initialSpeed;
       enemyDirection = 1;
+
       firing = false;
+
+      enemyBolts.clear();
+      enemyFireTimer = enemyFireIntervalDist(rng);
     }
 
     // Render the current frame.
     BeginDrawing();
+    // BackGround Color
     ClearBackground(Color{.r = 10, .g = 15, .b = 36, .a = 255});
     DrawText("PRISM PATROL", 24, 20, 24, SKYBLUE);
     // Reference line along the top edge of the player's patrol lane.
@@ -172,9 +239,14 @@ int main() {
     // Draw The Player ship
     DrawValkyrie(sprite, ship, tilt);
 
-    // Draw the built.
+    // Draw the bolt.
     if (firing)
       DrawRectangleRec(bolt, YELLOW);
+
+    // Draw enemy projectiles
+    for (const Rectangle& enemyBolt : enemyBolts) {
+      DrawRectangleRec(enemyBolt, RED);
+    }
 
     EndDrawing();
   }
