@@ -11,7 +11,8 @@ struct Enemy {
 
 enum class GameState {
   Playing,
-  GameOver
+  GameOver,
+  Victory
 };
 
 int main() {
@@ -169,14 +170,20 @@ int main() {
       // Check for a hit between the active bolt and a living enemy.
       if (firing) {
         for (Enemy &enemy : enemies) {
-          // If player bolt hits a enemy
+          // If player bolt hits an enemy
           if (enemy.alive && CheckCollisionRecs(bolt, enemy.bounds)) {
 
             enemy.alive = false;
             firing = false;
 
-            // Increase the speed whin a enemy is destored.
+            // Increase the speed whin an enemy is destroyed.
             enemySpeed = std::min(enemySpeed + speedIncrease, maxEnemySpeed);
+
+            // Check if all enemies have been destroyed.
+            if (std::none_of(enemies.begin(), enemies.end(),
+                             [](const Enemy& e) { return e.alive; })) {
+              gameState = GameState::Victory;
+            }
 
             break;
           }
@@ -251,7 +258,7 @@ int main() {
         }
       }
 
-      if (hits > 0 && invulnerabilityTimer <= 0.0f) {
+      if (gameState == GameState::Playing && hits > 0 && invulnerabilityTimer <= 0.0f) {
         lives--;
 
         invulnerabilityTimer = invulnerabilityDuration;
@@ -290,12 +297,19 @@ int main() {
     DrawText("PRISM PATROL", 24, 20, 24, SKYBLUE);
 
     // Player lives
+    auto livesColor = RED;
+    if (lives >= 3) {
+      livesColor = GREEN;
+    } else if (lives == 2) {
+      livesColor = YELLOW;
+    }
+
     DrawText(
       TextFormat("LIVES: %d", lives),
       width - 150,
       20,
       24,
-      WHITE
+      livesColor
     );
 
     // Reference line along the top edge of the player's patrol lane.
@@ -341,6 +355,33 @@ int main() {
         height / 2 - 60,
         60,
         RED
+      );
+
+      DrawText(
+        restart,
+        (width - MeasureText(restart, 24)) / 2,
+        height / 2 + 20,
+        24,
+        WHITE
+      );
+    }
+
+    // Victory overlay
+    if (gameState == GameState::Victory) {
+      DrawRectangle (
+        0, 0, width, height,
+        Fade(BLACK, 0.75f)
+      );
+
+      const char* message = "SECTOR CLEARED";
+      const char* restart = "PRESS R TO RESTART";
+
+      DrawText(
+        message,
+        (width - MeasureText(message, 60)) / 2,
+        height / 2 - 60,
+        60,
+        GREEN
       );
 
       DrawText(
