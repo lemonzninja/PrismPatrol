@@ -1,6 +1,6 @@
 #include "Valkyrie.hpp"
 #include "libs/raylib/src/raylib.h"
-#include "algorithm"
+#include <algorithm>
 #include <vector>
 
 struct Enemy {
@@ -33,8 +33,8 @@ int main() {
   constexpr float spacingX = 20;
   constexpr float spacingY = 20;
 
-  constexpr float formationWidth =                                                                                                                         
-        columns * enemyWidth + (columns - 1) * spacingX;                                                                                                     
+  constexpr float formationWidth =
+      columns * enemyWidth + (columns - 1) * spacingX;
   constexpr float startX = (width - formationWidth) / 2;
 
   std::vector<Enemy> enemies;
@@ -43,24 +43,34 @@ int main() {
   for (int row = 0; row < rows; row++) {
     for (int col = 0; col < columns; col++) {
       Enemy enemy;
-      enemy.bounds = {
-        .x = startX + col * (enemyWidth + spacingX),
-        .y = 80 + row * (enemyHeight + spacingY),
-        .width = enemyWidth,
-        .height = enemyHeight
-      };
+      enemy.bounds = {.x = startX + col * (enemyWidth + spacingX),
+                      .y = 80 + row * (enemyHeight + spacingY),
+                      .width = enemyWidth,
+                      .height = enemyHeight};
       enemies.push_back(enemy);
     }
   }
 
+  // Save the original enemy formation
+  const std::vector<Enemy> initalFormation = enemies;
+
+  // Enemy movement
+  constexpr float initialSpeed = 60.0f;
+  constexpr float dropDistance = 20.0f;
+  constexpr float speedIncrease = 5.0f;
+  constexpr float maxEnemySpeed = 180.0f;
+
+  float enemySpeed = initialSpeed;
+  int enemyDirection = 1;
+
   // Main game loop: runs once per frame until the window is closed.
   while (!WindowShouldClose()) {
     // Cap long frames to avoid jumping through a target after a pause.
-    const float dt = std::min(GetFrameTime(), 1.f/30);
+    const float dt = std::min(GetFrameTime(), 1.f / 30);
 
     // Compute horizontal input: -1 (left), 0 (none/both), or +1 (right).
-    int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
-    - (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
+    int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) -
+                    (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
 
     // Move ship horizontally, smoothly ease tilt toward the target bank angle,
     // and keep the ship inside the window bounds.
@@ -68,27 +78,68 @@ int main() {
     tilt += (direction * 11.52f - tilt) * 12 * dt;
     ship.x = std::clamp(ship.x, 0.f, width - ship.width);
 
+    // Calculate enemy movement for this frame
+    const float movement = enemyDirection * enemySpeed * dt;
+
+    bool hitEdge = false;
+
+    // Check whether any living enemy will reach an edge.
+    for (const Enemy &enemy : enemies) {
+      if (!enemy.alive)
+        continue;
+
+      // Prevents enemies from moving beyone the screen.
+      float nextX = enemy.bounds.x + movement;
+
+      if (nextX <= 0 || nextX + enemy.bounds.width >= width) {
+
+        hitEdge = true;
+        break;
+      }
+    }
+
+    // Revers direction when reaching an adge.
+    if (hitEdge) {
+      enemyDirection *= -1;
+    }
+
+    // Move the entire fromation
+    for (Enemy &enemy : enemies) {
+      if (!enemy.alive)
+        continue;
+
+      if (hitEdge) {
+        enemy.bounds.y += dropDistance;
+      } else {
+        enemy.bounds.x += movement;
+      }
+    }
+
     // Fire a new bolt from the nose of the ship if no bolt is currently active.
     if (!firing && IsKeyPressed(KEY_SPACE)) {
-      bolt.x = ship.x + (ship.width - bolt.width)/2;
+      bolt.x = ship.x + (ship.width - bolt.width) / 2;
       bolt.y = ship.y - bolt.height;
       firing = true;
     }
 
-    // Advance the active bolt upward and deactivate it once it leaves the screen.
+    // Advance the active bolt upward and deactivate it once it leaves the
+    // screen.
     if (firing) {
       bolt.y -= 600 * dt;
-      if (bolt.y + bolt.height < 0) firing = false;
+      if (bolt.y + bolt.height < 0)
+        firing = false;
     }
 
     // Check for a hit between the active bolt and a living enemy.
     if (firing) {
-      for (Enemy& enemy : enemies) {
-        if (enemy.alive &&
-           CheckCollisionRecs(bolt, enemy.bounds)) {
-          
+      for (Enemy &enemy : enemies) {
+        if (enemy.alive && CheckCollisionRecs(bolt, enemy.bounds)) {
+
           enemy.alive = false;
           firing = false;
+
+          enemySpeed = std::min(enemySpeed + speedIncrease, maxEnemySpeed);
+
           break;
         }
       }
@@ -96,9 +147,10 @@ int main() {
 
     // Allow respawning the enemies for testing/replay.
     if (IsKeyPressed(KEY_R)) {
-      for (Enemy& enemy : enemies) {
-        enemy.alive = true;
-      }
+      enemies = initalFormation;
+
+      enemySpeed = initialSpeed;
+      enemyDirection = 1;
       firing = false;
     }
 
@@ -107,22 +159,23 @@ int main() {
     ClearBackground(Color{.r = 10, .g = 15, .b = 36, .a = 255});
     DrawText("PRISM PATROL", 24, 20, 24, SKYBLUE);
     // Reference line along the top edge of the player's patrol lane.
-    DrawLine(0, static_cast<int>(ship.y), width,
-            static_cast<int>(ship.y), DARKBLUE);
-    
+    DrawLine(0, static_cast<int>(ship.y), width, static_cast<int>(ship.y),
+             DARKBLUE);
+
     // Draw all living enemies
-    for (const Enemy& enemy : enemies) {
+    for (const Enemy &enemy : enemies) {
       if (enemy.alive) {
         DrawRectangleRec(enemy.bounds, GREEN);
       }
     }
 
-    // Draw The Player ship        
+    // Draw The Player ship
     DrawValkyrie(sprite, ship, tilt);
 
     // Draw the built.
-    if (firing) DrawRectangleRec(bolt, YELLOW);
-    
+    if (firing)
+      DrawRectangleRec(bolt, YELLOW);
+
     EndDrawing();
   }
 
