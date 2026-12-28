@@ -17,7 +17,7 @@ enum class GameState {
   Victory
 };
 
-constexpr const char* highScoreFile = "highScore.dat";
+constexpr const char* highScoreFile = "highscore.dat";
 
 int LoadHighScore() {
   std:: ifstream file(highScoreFile);
