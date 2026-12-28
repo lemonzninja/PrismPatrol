@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <random>
 #include <vector>
+#include <fstream>
 
 struct Enemy {
   Rectangle bounds;
   bool alive = true;
+  int points = 10;
 };
 
 enum class GameState {
@@ -14,6 +16,33 @@ enum class GameState {
   GameOver,
   Victory
 };
+
+constexpr const char* highScoreFile = "highScore.dat";
+
+int LoadHighScore() {
+  std:: ifstream file(highScoreFile);
+
+  int highScore = 0;
+
+  if (!(file >> highScore) || highScore < 0) {
+    return 0;
+  }
+
+  return highScore;
+}
+
+bool SaveHighScore(int highScore) {
+  std::ofstream file(highScoreFile);
+
+  if (!file) {
+    return false;
+  }
+
+  file << highScore << '\n';
+  file.close();
+
+  return static_cast<bool>(file);
+}
 
 int main() {
   // Initialize the game window and lock the simulation to 60 FPS.
@@ -34,8 +63,13 @@ int main() {
   int lives = startingLives;
   float invulnerabilityTimer = 0.0f;
 
-  // Current game state
+  // Current game state.
   GameState gameState = GameState::Playing;
+
+  // Scoring system.
+  int score = 0;
+  int highScore = LoadHighScore();
+  bool newHighScore = false;
 
   // Single active player projectile (laser bolt).
   Rectangle bolt{.x = 0, .y = 0, .width = 6, .height = 16};
@@ -64,6 +98,7 @@ int main() {
                       .y = 80 + row * (enemyHeight + spacingY),
                       .width = enemyWidth,
                       .height = enemyHeight};
+      enemy.points = (rows - row) * 10;
       enemies.push_back(enemy);
     }
   }
@@ -176,6 +211,19 @@ int main() {
             enemy.alive = false;
             firing = false;
 
+            // Award points
+            score += enemy.points;
+
+            // Update the high score
+            if (score > highScore) {
+              highScore = score;
+              newHighScore = true;
+
+              if (!SaveHighScore(highScore)) {
+                TraceLog(LOG_WARNING, "Failed to save high score");
+              }
+            }
+
             // Increase the speed whin an enemy is destroyed.
             enemySpeed = std::min(enemySpeed + speedIncrease, maxEnemySpeed);
 
@@ -271,6 +319,9 @@ int main() {
 
     // Reset game.
     if (IsKeyPressed(KEY_R)) {
+      score = 0;
+      newHighScore = false;
+
       enemies = initialFormation;
 
       enemySpeed = initialSpeed;
@@ -294,7 +345,19 @@ int main() {
     BeginDrawing();
     // BackGround Color
     ClearBackground(Color{.r = 10, .g = 15, .b = 36, .a = 255});
+
+    // HUD.
     DrawText("PRISM PATROL", 24, 20, 24, SKYBLUE);
+
+    DrawText(
+      TextFormat("SCORE: %06d", score),
+      240, 22, 20, WHITE
+      );
+
+    DrawText(
+      TextFormat("BEST: %06d", highScore),
+      440, 22, 20, GOLD
+    );
 
     // Player lives
     auto livesColor = RED;
@@ -339,55 +402,50 @@ int main() {
       DrawRectangleRec(enemyBolt, RED);
     }
 
-    // Game over overlay
-    if (gameState == GameState::GameOver) {
+    // Ending screen overlay (Game Over / Victory)
+    if (gameState == GameState::GameOver || gameState == GameState::Victory) {
       DrawRectangle (
         0, 0, width, height,
         Fade(BLACK, 0.75f)
       );
 
-      const char* message = "GAME OVER";
+      const bool isVictory = (gameState == GameState::Victory);
+      const char* message = isVictory ? "SECTOR CLEARED" : "GAME OVER";
+      const Color messageColor = isVictory ? GREEN : RED;
+      const char* finalScore = TextFormat("FINAL SCORE: %06d", score);
       const char* restart = "PRESS R TO RESTART";
 
       DrawText(
         message,
         (width - MeasureText(message, 60)) / 2,
-        height / 2 - 60,
+        height / 2 - 90,
         60,
-        RED
+        messageColor
       );
 
       DrawText(
-        restart,
-        (width - MeasureText(restart, 24)) / 2,
-        height / 2 + 20,
-        24,
+        finalScore,
+        (width - MeasureText(finalScore, 30)) / 2,
+        height / 2 - 10,
+        30,
         WHITE
       );
-    }
 
-    // Victory overlay
-    if (gameState == GameState::Victory) {
-      DrawRectangle (
-        0, 0, width, height,
-        Fade(BLACK, 0.75f)
-      );
-
-      const char* message = "SECTOR CLEARED";
-      const char* restart = "PRESS R TO RESTART";
-
-      DrawText(
-        message,
-        (width - MeasureText(message, 60)) / 2,
-        height / 2 - 60,
-        60,
-        GREEN
-      );
+      if (newHighScore) {
+        const char* highScoreMessage = "NEW HIGH SCORE!";
+        DrawText(
+          highScoreMessage,
+          (width - MeasureText(highScoreMessage, 28)) / 2,
+          height / 2 + 35,
+          28,
+          GOLD
+        );
+      }
 
       DrawText(
         restart,
         (width - MeasureText(restart, 24)) / 2,
-        height / 2 + 20,
+        newHighScore ? height / 2 + 85 : height / 2 + 55,
         24,
         WHITE
       );

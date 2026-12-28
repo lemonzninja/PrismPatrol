@@ -2,3 +2,5 @@
 libs
 cmake-build-debug
 build
+# Player save data
+highscore.dat
