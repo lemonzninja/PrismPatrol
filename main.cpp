@@ -1,4 +1,5 @@
 #include "Valkyrie.hpp"
+#include "EnemySprites.hpp"
 #include "libs/raylib/src/raylib.h"
 #include <algorithm>
 #include <random>
@@ -9,6 +10,7 @@ struct Enemy {
   Rectangle bounds;
   bool alive = true;
   int points = 10;
+  EnemyType type = EnemyType::Crawler;
 };
 
 enum class GameState {
@@ -20,7 +22,7 @@ enum class GameState {
 constexpr const char* highScoreFile = "highscore.dat";
 
 int LoadHighScore() {
-  std:: ifstream file(highScoreFile);
+  std::ifstream file(highScoreFile);
 
   int highScore = 0;
 
@@ -55,6 +57,11 @@ int main() {
   Rectangle ship{.x = 377.5f, .y = 522, .width = 45, .height = 33};
   const Texture2D sprite = LoadValkyrie();
   float tilt = 0; // Visual bank angle (in degrees) when strafing left/right.
+
+  // Load enemy sprites.
+  const Texture2D crawlerSprite = LoadCrawler();
+  const Texture2D wraithSprite = LoadWraith();
+  const Texture2D spectorSprite = LoadSpector();
 
   // Player health
   constexpr int startingLives = 3;
@@ -99,6 +106,15 @@ int main() {
                       .width = enemyWidth,
                       .height = enemyHeight};
       enemy.points = (rows - row) * 10;
+      if (row == 0) {
+        enemy.type = EnemyType::Wraith;
+      }
+      else if (row == 1) {
+        enemy.type = EnemyType::Spector;
+      }
+      else {
+        enemy.type = EnemyType::Crawler;
+      }
       enemies.push_back(enemy);
     }
   }
@@ -380,10 +396,29 @@ int main() {
              DARKBLUE);
 
     // Draw all living enemies
-    for (const Enemy &enemy : enemies) {
-      if (enemy.alive) {
-        DrawRectangleRec(enemy.bounds, GREEN);
+    for (const Enemy& enemy : enemies) {
+      if (!enemy.alive) continue;
+
+      Texture2D texture = crawlerSprite;
+
+      switch (enemy.type) {
+      case EnemyType::Wraith:
+        texture = wraithSprite;
+        break;
+      case EnemyType::Spector:
+        texture = spectorSprite;
+        break;
+      case EnemyType::Crawler:
+        texture = crawlerSprite;
+        break;
       }
+
+      float x = enemy.bounds.x +
+        (enemy.bounds.width - texture.width) / 2.0f;
+      float y = enemy.bounds.y +
+        (enemy.bounds.height - texture.height) / 2.0f;
+
+      DrawTextureV(texture, Vector2{x, y}, WHITE);
     }
 
     // Flash the ship Sprite during invulnerability.
@@ -456,6 +491,9 @@ int main() {
 
   // Release GPU texture and close the window cleanly.
   UnloadTexture(sprite);
+  UnloadTexture(crawlerSprite);
+  UnloadTexture(spectorSprite);
+  UnloadTexture(wraithSprite);
   CloseWindow();
   return 0;
 }
