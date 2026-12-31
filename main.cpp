@@ -73,6 +73,9 @@ int main() {
   // Current game state.
   GameState gameState = GameState::Playing;
 
+  // Debug options.
+  bool showEnemyHitboxes = false;
+
   // Scoring system.
   int score = 0;
   int highScore = LoadHighScore();
@@ -333,6 +336,11 @@ int main() {
       }
     }
 
+    // Toggle enemy hitbox display.
+    if (IsKeyPressed(KEY_F1)) {
+      showEnemyHitboxes = !showEnemyHitboxes;
+    }
+
     // Reset game.
     if (IsKeyPressed(KEY_R)) {
       score = 0;
@@ -419,6 +427,10 @@ int main() {
         (enemy.bounds.height - texture.height) / 2.0f;
 
       DrawTextureV(texture, Vector2{x, y}, WHITE);
+
+      if (showEnemyHitboxes) {
+        DrawRectangleLinesEx(enemy.bounds, 1.0f, RED);
+      }
     }
 
     // Flash the ship Sprite during invulnerability.
