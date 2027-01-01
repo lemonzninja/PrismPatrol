@@ -2,9 +2,6 @@
 // Created by Squid on 12/31/2026.
 //
 
-#ifndef PRISMPATROL_ENEMYSPRITES_HPP
-#define PRISMPATROL_ENEMYSPRITES_HPP
-
 #pragma once
 
 #include "SpriteBuilder.hpp"
@@ -17,7 +14,7 @@ enum class EnemyType {
 
 // Each of our enemy designs will use a 12x 9 pixel grid with a scale of 3.
 // Crawler - bottom row
-inline Texture2D LoadCrawler() {
+inline Texture2D LoadCrawler(bool alternate = false) {
   return BuildSpriteFromAscii({
     "....1111....",
     "..11222211..",
@@ -26,9 +23,9 @@ inline Texture2D LoadCrawler() {
     "12222CC22221",
     ".1121111211.",
     "..1.1221.1..",
-    ".1..1..1..1.",
-    "1..2....2..1",
-    "..2......2.."
+    alternate ? "..1.1..1.1.." : ".1..1..1..1.",
+    alternate ? "...21..12..." : "1..2....2..1",
+    alternate ? "....2..2...." : "..2......2..",
      },
      Color{0, 240, 255, 255},
      Color{0, 150, 215, 255},
@@ -36,26 +33,26 @@ inline Texture2D LoadCrawler() {
      3);
 }
 // Spector - middle row
-inline Texture2D LoadSpector() {
+inline Texture2D LoadSpector(bool alternate = false) {
   return BuildSpriteFromAscii({
-    "1....1111....1",
-    "11..122221..11",
-    ".12122CC22121.",
+    alternate ? ".....1111....." : "1....1111....1",
+    alternate ? "1...122221...1" : "11..122221..11",
+    alternate ? "112122CC221211" : ".12122CC22121.",
     ".122CW22WC221.",
     "112222CC222211",
     "1.1222222221.1",
     "1..12111121..1",
     "...12....21...",
-    "..21......12..",
-    ".2..........2."
- },
- Color{ 255, 45, 165, 255 },
- Color{ 165, 25, 240, 255 },
- Color{ 255, 215, 90, 255 },
+    alternate ? "....21..12...." : "..21......12..",
+    alternate ? ".....2..2....." : ".2..........2."
+  },
+  Color{ 255, 45, 165, 255 },
+  Color{ 165, 25, 240, 255 },
+  Color{ 255, 215, 90, 255 },
   3);
 }
 // Wraith - top row
-inline Texture2D LoadWraith() {
+inline Texture2D LoadWraith(bool alternate = false) {
   return  BuildSpriteFromAscii({
     "...11222211...",
     ".11222CC22211.",
@@ -64,13 +61,11 @@ inline Texture2D LoadWraith() {
     "122222CC222221",
     "11221111112211",
     ".121.1221.121.",
-    "121..1221..121",
-    "11...2..2...11",
-    ".....2..2....."
+    alternate ? ".121.1221.121." : "121..1221..121",
+    alternate ? "..11.2..2.11.." : "11...2..2...11",
+    alternate ? "...22....22..." : ".....2..2....."
     },
     Color{ 255, 190, 30, 255 },
     Color{ 225, 95, 15, 255 },
     Color{ 90, 255, 220, 255 }, 3);
 }
-
-#endif // PRISMPATROL_ENEMYSPRITES_HPP

@@ -1,10 +1,11 @@
-#include "Valkyrie.hpp"
 #include "EnemySprites.hpp"
+#include "Valkyrie.hpp"
 #include "libs/raylib/src/raylib.h"
 #include <algorithm>
+#include <array>
+#include <fstream>
 #include <random>
 #include <vector>
-#include <fstream>
 
 struct Enemy {
   Rectangle bounds;
@@ -58,10 +59,21 @@ int main() {
   const Texture2D sprite = LoadValkyrie();
   float tilt = 0; // Visual bank angle (in degrees) when strafing left/right.
 
-  // Load enemy sprites.
-  const Texture2D crawlerSprite = LoadCrawler();
-  const Texture2D wraithSprite = LoadWraith();
-  const Texture2D spectorSprite = LoadSpector();
+  // Enemy animation frames.
+  const std::array<Texture2D, 2> crawlerSprites = {
+    LoadCrawler(false),
+    LoadCrawler(true)
+  };
+
+  const std::array<Texture2D, 2> spectorSprites = {
+    LoadSpector(false),
+    LoadSpector(true)
+  };
+
+  const std::array<Texture2D, 2> wraithSprites = {
+    LoadWraith(false),
+    LoadWraith(true)
+  };
 
   // Player health
   constexpr int startingLives = 3;
@@ -74,7 +86,7 @@ int main() {
   GameState gameState = GameState::Playing;
 
   // Debug options.
-  bool showEnemyHitboxes = false;
+  bool showHitboxes = false;
 
   // Scoring system.
   int score = 0;
@@ -131,6 +143,12 @@ int main() {
   constexpr float speedIncrease = 5.0f;
   constexpr float maxEnemySpeed = 180.0f;
 
+  // Enemy animation.
+  constexpr float animationInterval = 0.35f;
+
+  float animationTimer = 0.0f;
+  int animationFrame = 0;
+
   float enemySpeed = initialSpeed;
   int enemyDirection = 1;
 
@@ -157,6 +175,15 @@ int main() {
       // Update player invulnerability.
       if (invulnerabilityTimer > 0.0f) {
         invulnerabilityTimer -= dt;
+      }
+
+      // Update enemy animation (accelerates proportionally with enemy speed).
+      animationTimer += dt * (enemySpeed / initialSpeed);
+
+      if (animationTimer >= animationInterval) {
+        animationTimer -= animationInterval;
+
+        animationFrame = (animationFrame + 1) % 2;
       }
 
       // Compute horizontal input: -1 (left), 0 (none/both), or +1 (right).
@@ -336,9 +363,9 @@ int main() {
       }
     }
 
-    // Toggle enemy hitbox display.
+    // Toggle hitbox display.
     if (IsKeyPressed(KEY_F1)) {
-      showEnemyHitboxes = !showEnemyHitboxes;
+      showHitboxes = !showHitboxes;
     }
 
     // Reset game.
@@ -353,6 +380,9 @@ int main() {
 
       enemyBolts.clear();
       enemyFireTimer = enemyFireIntervalDist(rng);
+
+      animationTimer = 0.0f;
+      animationFrame = 0;
 
       firing = false;
 
@@ -407,17 +437,17 @@ int main() {
     for (const Enemy& enemy : enemies) {
       if (!enemy.alive) continue;
 
-      Texture2D texture = crawlerSprite;
+      Texture2D texture = crawlerSprites[animationFrame];
 
       switch (enemy.type) {
       case EnemyType::Wraith:
-        texture = wraithSprite;
+        texture = wraithSprites[animationFrame];
         break;
       case EnemyType::Spector:
-        texture = spectorSprite;
+        texture = spectorSprites[animationFrame];
         break;
       case EnemyType::Crawler:
-        texture = crawlerSprite;
+        texture = crawlerSprites[animationFrame];
         break;
       }
 
@@ -428,7 +458,7 @@ int main() {
 
       DrawTextureV(texture, Vector2{x, y}, WHITE);
 
-      if (showEnemyHitboxes) {
+      if (showHitboxes) {
         DrawRectangleLinesEx(enemy.bounds, 1.0f, RED);
       }
     }
@@ -440,13 +470,24 @@ int main() {
       DrawValkyrie(sprite, ship, tilt);
     }
 
+    if (showHitboxes) {
+      DrawRectangleLinesEx(ship, 1.0f, GREEN);
+    }
+
     // Draw the bolt.
-    if (firing)
+    if (firing) {
       DrawRectangleRec(bolt, YELLOW);
+      if (showHitboxes) {
+        DrawRectangleLinesEx(bolt, 1.0f, SKYBLUE);
+      }
+    }
 
     // Draw enemy projectiles
     for (const Rectangle& enemyBolt : enemyBolts) {
       DrawRectangleRec(enemyBolt, RED);
+      if (showHitboxes) {
+        DrawRectangleLinesEx(enemyBolt, 1.0f, MAGENTA);
+      }
     }
 
     // Ending screen overlay (Game Over / Victory)
@@ -502,10 +543,22 @@ int main() {
   }
 
   // Release GPU texture and close the window cleanly.
+  // Release player texture
   UnloadTexture(sprite);
-  UnloadTexture(crawlerSprite);
-  UnloadTexture(spectorSprite);
-  UnloadTexture(wraithSprite);
+
+  // Release enemy animation frames
+  for (const auto& texture : crawlerSprites) {
+    UnloadTexture(texture);
+  }
+
+  for (const auto& texture : spectorSprites) {
+    UnloadTexture(texture);
+  }
+
+  for (const auto& texture : wraithSprites) {
+    UnloadTexture(texture);
+  }
+
   CloseWindow();
   return 0;
 }
