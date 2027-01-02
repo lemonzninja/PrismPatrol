@@ -1,4 +1,5 @@
 #include "EnemySprites.hpp"
+#include "Particles.hpp"
 #include "Valkyrie.hpp"
 #include "libs/raylib/src/raylib.h"
 #include <algorithm>
@@ -14,13 +15,9 @@ struct Enemy {
   EnemyType type = EnemyType::Crawler;
 };
 
-enum class GameState {
-  Playing,
-  GameOver,
-  Victory
-};
+enum class GameState { Playing, GameOver, Victory };
 
-constexpr const char* highScoreFile = "highscore.dat";
+constexpr const char *highScoreFile = "highscore.dat";
 
 int LoadHighScore() {
   std::ifstream file(highScoreFile);
@@ -60,20 +57,14 @@ int main() {
   float tilt = 0; // Visual bank angle (in degrees) when strafing left/right.
 
   // Enemy animation frames.
-  const std::array<Texture2D, 2> crawlerSprites = {
-    LoadCrawler(false),
-    LoadCrawler(true)
-  };
+  const std::array<Texture2D, 2> crawlerSprites = {LoadCrawler(false),
+                                                   LoadCrawler(true)};
 
-  const std::array<Texture2D, 2> spectorSprites = {
-    LoadSpector(false),
-    LoadSpector(true)
-  };
+  const std::array<Texture2D, 2> spectorSprites = {LoadSpector(false),
+                                                   LoadSpector(true)};
 
-  const std::array<Texture2D, 2> wraithSprites = {
-    LoadWraith(false),
-    LoadWraith(true)
-  };
+  const std::array<Texture2D, 2> wraithSprites = {LoadWraith(false),
+                                                  LoadWraith(true)};
 
   // Player health
   constexpr int startingLives = 3;
@@ -123,11 +114,9 @@ int main() {
       enemy.points = (rows - row) * 10;
       if (row == 0) {
         enemy.type = EnemyType::Wraith;
-      }
-      else if (row == 1) {
+      } else if (row == 1) {
         enemy.type = EnemyType::Spector;
-      }
-      else {
+      } else {
         enemy.type = EnemyType::Crawler;
       }
       enemies.push_back(enemy);
@@ -165,10 +154,16 @@ int main() {
 
   std::vector<Rectangle> enemyBolts;
 
+  std::vector<Particle> particles;
+  particles.reserve(500);
+
   // Main game loop
   while (!WindowShouldClose()) {
     // Cap long frames to avoid jumping through a target after a pause.
     const float dt = std::min(GetFrameTime(), 1.f / 30);
+
+    // Update Visual effects.
+    UpdateParticles(particles, dt);
 
     // Playing Game State.
     if (gameState == GameState::Playing) {
@@ -188,10 +183,10 @@ int main() {
 
       // Compute horizontal input: -1 (left), 0 (none/both), or +1 (right).
       const int direction = (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) -
-                      (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
+                            (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A));
 
-      // Move ship horizontally, smoothly ease tilt toward the target bank angle,
-      // and keep the ship inside the window bounds.
+      // Move ship horizontally, smoothly ease tilt toward the target bank
+      // angle, and keep the ship inside the window bounds.
       ship.x += direction * 360 * dt;
       tilt += (direction * 11.52f - tilt) * 12 * dt;
       ship.x = std::clamp(ship.x, 0.f, width - ship.width);
@@ -232,7 +227,8 @@ int main() {
         }
       }
 
-      // Fire a new bolt from the nose of the ship if no bolt is currently active.
+      // Fire a new bolt from the nose of the ship if no bolt is currently
+      // active.
       if (!firing && IsKeyPressed(KEY_SPACE) ||
           !firing && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         bolt.x = ship.x + (ship.width - bolt.width) / 2;
@@ -257,6 +253,15 @@ int main() {
             enemy.alive = false;
             firing = false;
 
+            // Calculate the enemy's center.
+            Vector2 explosionPosition{enemy.bounds.x + enemy.bounds.width / 2,
+                                      enemy.bounds.y + enemy.bounds.height / 2};
+
+            // Create explosion.
+            SpawnExplosion(particles, explosionPosition,
+                           GetEnemyColor(enemy.type),
+                           GetEnemyParticleCount(enemy.type));
+
             // Award points
             score += enemy.points;
 
@@ -275,7 +280,7 @@ int main() {
 
             // Check if all enemies have been destroyed.
             if (std::none_of(enemies.begin(), enemies.end(),
-                             [](const Enemy& e) { return e.alive; })) {
+                             [](const Enemy &e) { return e.alive; })) {
               gameState = GameState::Victory;
             }
 
@@ -295,7 +300,7 @@ int main() {
 
         for (int col = 0; col < columns; col++) {
           for (int row = rows - 1; row >= 0; row--) {
-            const Enemy& enemy = enemies[row * columns + col];
+            const Enemy &enemy = enemies[row * columns + col];
             if (enemy.alive) {
               shooters.push_back(enemy.bounds);
               break;
@@ -305,46 +310,41 @@ int main() {
 
         // Choose a random shooter
         if (!shooters.empty()) {
-          int index = GetRandomValue(
-            0, static_cast<int>(shooters.size()) - 1
-            );
+          int index = GetRandomValue(0, static_cast<int>(shooters.size()) - 1);
 
-          const Rectangle& shooter = shooters[index];
+          const Rectangle &shooter = shooters[index];
 
           // Create Enemy projectile.
-          Rectangle enemyBolt{
-            .x = shooter.x + (shooter.width - 6.0f) / 2,
-            .y = shooter.y + shooter.height,
-            .width = 6.0f,
-            .height = 16.0f
-          };
+          Rectangle enemyBolt{.x = shooter.x + (shooter.width - 6.0f) / 2,
+                              .y = shooter.y + shooter.height,
+                              .width = 6.0f,
+                              .height = 16.0f};
 
           enemyBolts.push_back(enemyBolt);
         }
       }
 
       // Move enemy projectiles downward
-      for (Rectangle& enemyBolt : enemyBolts) {
+      for (Rectangle &enemyBolt : enemyBolts) {
         enemyBolt.y += enemyBoltSpeed * dt;
       }
 
       // Remove projectiles that leave the screen
-      std::erase_if(enemyBolts, [](const Rectangle& enemyBolt) {
+      std::erase_if(enemyBolts, [](const Rectangle &enemyBolt) {
         return enemyBolt.y >= height;
       });
 
       // Check Enemy projectiles against the player
       auto hits = std::erase_if(
-        // Damage the player AKA lose a life
-        enemyBolts,
-        [&ship](const Rectangle& enemyBolt) {
-          return CheckCollisionRecs(enemyBolt, ship);
-        }
-      );
+          // Damage the player AKA lose a life
+          enemyBolts, [&ship](const Rectangle &enemyBolt) {
+            return CheckCollisionRecs(enemyBolt, ship);
+          });
 
       // Game over if enemies reach the player's lane.
-      for (const Enemy& enemy : enemies) {
-        if (!enemy.alive) continue;
+      for (const Enemy &enemy : enemies) {
+        if (!enemy.alive)
+          continue;
 
         if (enemy.bounds.y + enemy.bounds.height >= ship.y) {
           gameState = GameState::GameOver;
@@ -352,8 +352,16 @@ int main() {
         }
       }
 
-      if (gameState == GameState::Playing && hits > 0 && invulnerabilityTimer <= 0.0f) {
+      if (gameState == GameState::Playing && hits > 0 &&
+          invulnerabilityTimer <= 0.0f) {
         lives--;
+
+        // Calculate the player center.
+        Vector2 playerCenter{ship.x + ship.width / 2.0f,
+                             ship.y + ship.height / 2.0f};
+
+        SpawnExplosion(particles, playerCenter, lives <= 0 ? RED : SKYBLUE,
+                       lives <= 0 ? 80 : 30);
 
         invulnerabilityTimer = invulnerabilityDuration;
 
@@ -393,6 +401,8 @@ int main() {
       invulnerabilityTimer = 0.0f;
 
       gameState = GameState::Playing;
+
+      particles.clear();
     }
 
     // Render the current frame.
@@ -403,15 +413,9 @@ int main() {
     // HUD.
     DrawText("PRISM PATROL", 24, 20, 24, SKYBLUE);
 
-    DrawText(
-      TextFormat("SCORE: %06d", score),
-      240, 22, 20, WHITE
-      );
+    DrawText(TextFormat("SCORE: %06d", score), 240, 22, 20, WHITE);
 
-    DrawText(
-      TextFormat("BEST: %06d", highScore),
-      440, 22, 20, GOLD
-    );
+    DrawText(TextFormat("BEST: %06d", highScore), 440, 22, 20, GOLD);
 
     // Player lives
     auto livesColor = RED;
@@ -421,21 +425,16 @@ int main() {
       livesColor = YELLOW;
     }
 
-    DrawText(
-      TextFormat("LIVES: %d", lives),
-      width - 150,
-      20,
-      24,
-      livesColor
-    );
+    DrawText(TextFormat("LIVES: %d", lives), width - 150, 20, 24, livesColor);
 
     // Reference line along the top edge of the player's patrol lane.
     DrawLine(0, static_cast<int>(ship.y), width, static_cast<int>(ship.y),
              DARKBLUE);
 
     // Draw all living enemies
-    for (const Enemy& enemy : enemies) {
-      if (!enemy.alive) continue;
+    for (const Enemy &enemy : enemies) {
+      if (!enemy.alive)
+        continue;
 
       Texture2D texture = crawlerSprites[animationFrame];
 
@@ -451,10 +450,8 @@ int main() {
         break;
       }
 
-      float x = enemy.bounds.x +
-        (enemy.bounds.width - texture.width) / 2.0f;
-      float y = enemy.bounds.y +
-        (enemy.bounds.height - texture.height) / 2.0f;
+      float x = enemy.bounds.x + (enemy.bounds.width - texture.width) / 2.0f;
+      float y = enemy.bounds.y + (enemy.bounds.height - texture.height) / 2.0f;
 
       DrawTextureV(texture, Vector2{x, y}, WHITE);
 
@@ -465,7 +462,7 @@ int main() {
 
     // Flash the ship Sprite during invulnerability.
     if (invulnerabilityTimer <= 0.0f ||
-       static_cast<int>(invulnerabilityTimer * 10) % 2 == 0) {
+        static_cast<int>(invulnerabilityTimer * 10) % 2 == 0) {
       // Draw The Player ship
       DrawValkyrie(sprite, ship, tilt);
     }
@@ -483,60 +480,41 @@ int main() {
     }
 
     // Draw enemy projectiles
-    for (const Rectangle& enemyBolt : enemyBolts) {
+    for (const Rectangle &enemyBolt : enemyBolts) {
       DrawRectangleRec(enemyBolt, RED);
       if (showHitboxes) {
         DrawRectangleLinesEx(enemyBolt, 1.0f, MAGENTA);
       }
     }
 
+    // Draw explosion effects.
+    DrawParticles(particles);
+
     // Ending screen overlay (Game Over / Victory)
     if (gameState == GameState::GameOver || gameState == GameState::Victory) {
-      DrawRectangle (
-        0, 0, width, height,
-        Fade(BLACK, 0.75f)
-      );
+      DrawRectangle(0, 0, width, height, Fade(BLACK, 0.75f));
 
       const bool isVictory = (gameState == GameState::Victory);
-      const char* message = isVictory ? "SECTOR CLEARED" : "GAME OVER";
+      const char *message = isVictory ? "SECTOR CLEARED" : "GAME OVER";
       const Color messageColor = isVictory ? GREEN : RED;
-      const char* finalScore = TextFormat("FINAL SCORE: %06d", score);
-      const char* restart = "PRESS R TO RESTART";
+      const char *finalScore = TextFormat("FINAL SCORE: %06d", score);
+      const char *restart = "PRESS R TO RESTART";
 
-      DrawText(
-        message,
-        (width - MeasureText(message, 60)) / 2,
-        height / 2 - 90,
-        60,
-        messageColor
-      );
+      DrawText(message, (width - MeasureText(message, 60)) / 2, height / 2 - 90,
+               60, messageColor);
 
-      DrawText(
-        finalScore,
-        (width - MeasureText(finalScore, 30)) / 2,
-        height / 2 - 10,
-        30,
-        WHITE
-      );
+      DrawText(finalScore, (width - MeasureText(finalScore, 30)) / 2,
+               height / 2 - 10, 30, WHITE);
 
       if (newHighScore) {
-        const char* highScoreMessage = "NEW HIGH SCORE!";
-        DrawText(
-          highScoreMessage,
-          (width - MeasureText(highScoreMessage, 28)) / 2,
-          height / 2 + 35,
-          28,
-          GOLD
-        );
+        const char *highScoreMessage = "NEW HIGH SCORE!";
+        DrawText(highScoreMessage,
+                 (width - MeasureText(highScoreMessage, 28)) / 2,
+                 height / 2 + 35, 28, GOLD);
       }
 
-      DrawText(
-        restart,
-        (width - MeasureText(restart, 24)) / 2,
-        newHighScore ? height / 2 + 85 : height / 2 + 55,
-        24,
-        WHITE
-      );
+      DrawText(restart, (width - MeasureText(restart, 24)) / 2,
+               newHighScore ? height / 2 + 85 : height / 2 + 55, 24, WHITE);
     }
 
     EndDrawing();
@@ -547,15 +525,15 @@ int main() {
   UnloadTexture(sprite);
 
   // Release enemy animation frames
-  for (const auto& texture : crawlerSprites) {
+  for (const auto &texture : crawlerSprites) {
     UnloadTexture(texture);
   }
 
-  for (const auto& texture : spectorSprites) {
+  for (const auto &texture : spectorSprites) {
     UnloadTexture(texture);
   }
 
-  for (const auto& texture : wraithSprites) {
+  for (const auto &texture : wraithSprites) {
     UnloadTexture(texture);
   }
 

@@ -2,9 +2,6 @@
 // Created by Squid on 12/31/2026.
 //
 
-#ifndef PRISMPATROL_SPRITEBUILDER_H
-#define PRISMPATROL_SPRITEBUILDER_H
-
 #pragma once
 #include "raylib.h"
 #include <string>
@@ -68,5 +65,3 @@ inline Texture2D BuildSpriteFromAscii(
     UnloadImage(img);
     return tex;
 }
-
-#endif // PRISMPATROL_SPRITEBUILDER_H

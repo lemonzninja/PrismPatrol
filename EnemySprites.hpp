@@ -12,7 +12,38 @@ enum class EnemyType {
     Crawler
 };
 
-// Each of our enemy designs will use a 12x 9 pixel grid with a scale of 3.
+inline Color GetEnemyColor(EnemyType type) {
+  switch (type) {
+  case EnemyType::Crawler:
+    return Color{0, 240, 255, 255};
+
+  case EnemyType::Spector:
+    return Color{255, 45, 165, 255};
+
+  case EnemyType::Wraith:
+    return Color{255, 190, 30, 255};
+  }
+
+  return WHITE;
+}
+
+inline int GetEnemyParticleCount(EnemyType type) {
+  switch (type) {
+  case EnemyType::Crawler:
+    return 18;
+
+  case EnemyType::Spector:
+    return 28;
+
+  case EnemyType::Wraith:
+    return 40;
+  }
+
+  return 24;
+}
+
+// Each of our enemy designs will use a 12x 10 and 14 x 10 pixel
+// grid with a scale of 3.
 // Crawler - bottom row
 inline Texture2D LoadCrawler(bool alternate = false) {
   return BuildSpriteFromAscii({

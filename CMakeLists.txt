@@ -8,5 +8,6 @@ add_subdirectory(libs/raylib)
 add_executable(PrismPatrol main.cpp
         Valkyrie.hpp
         SpriteBuilder.hpp
-        EnemySprites.hpp)
+        EnemySprites.hpp
+        Particles.hpp)
 target_link_libraries(PrismPatrol PRIVATE raylib)
